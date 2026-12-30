@@ -1,0 +1,175 @@
+{% extends 'finder/base.html' %}
+{% load humanize %}
+{% block title %}Overview{% endblock %}
+{% block css %}
+    .hero { padding: 56px 0 32px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 48px; align-items: end; }
+    .hero h1 { font: 400 clamp(38px, 5.4vw, 68px)/1.02 var(--serif); letter-spacing: -.03em; margin: 14px 0 0; }
+    .hero h1 em { font-style: italic; color: var(--accent); }
+    .hero p { color: var(--ink-2); margin: 0 0 6px; max-width: 46ch; }
+    .hero .bar { height: 10px; margin-top: 18px; }
+
+    .grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px; padding-bottom: 24px; }
+    .menu-card { padding: 26px 28px; display: flex; flex-direction: column; gap: 14px; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+    .menu-card:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgba(31,27,22,.04), 0 18px 36px -18px rgba(31,27,22,.3); }
+    .menu-card h3 { font: 600 26px/1.1 var(--serif); margin: 0; letter-spacing: -.01em; }
+    .leader { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); font-size: 14px; }
+    .leader::after { content: ''; order: 2; flex: 1; border-bottom: 1.5px dotted var(--line-2); transform: translateY(-4px); }
+    .leader b { order: 3; color: var(--ink); font-weight: 600; }
+    .stack { display: grid; gap: 16px; }
+
+    .panel { padding: 22px 24px; }
+    .panel h4 { margin: 0; font: 600 18px var(--serif); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .panel p { margin: 8px 0 0; color: var(--ink-2); font-size: 14px; }
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .facts > div { padding: 12px 0; }
+    .facts > div + div { padding-left: 14px; border-left: 1px solid var(--line); }
+    .facts .v { font: 600 22px var(--serif); }
+    .facts .k { font-size: 12px; color: var(--muted); }
+    .job { display: none; margin: 4px 0 14px; }
+    .job.on { display: block; }
+    .job .line { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+    .job .bar > i { background: var(--accent); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cuisines { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .empty { padding: 34px 28px; text-align: center; }
+    .empty h3 { font: 600 24px var(--serif); margin: 0 0 6px; }
+    .drop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+    .drop input[type=file] { font-size: 13px; max-width: 100%; }
+
+    @media (max-width: 900px) { .hero, .grid { grid-template-columns: 1fr; gap: 20px; } .hero { padding-top: 32px; } }
+    @media (max-width: 480px) { .facts { grid-template-columns: 1fr 1fr; } .facts > div:nth-child(3) { display: none; } .menu-card, .panel { padding: 20px; } }
+{% endblock %}
+
+{% block content %}
+<div class="wrap">
+    <section class="hero">
+        <div>
+            <span class="eyebrow">Deliveroo · dishes without a photo</span>
+            {% if total %}
+            <h1><span class="num">{{ saved }}</span> of <span class="num">{{ total }}</span> dishes<br>have a <em>photo</em>.</h1>
+            {% else %}
+            <h1>Find a <em>photo</em><br>for every dish.</h1>
+            {% endif %}
+        </div>
+        <div>
+            <p>Plate reads Talabat menus from Kerala, Indian, Chinese, grill and juice restaurants and lines their photos up against your dish names. Pick the one that looks right; it is saved straight into the photos folder.</p>
+            {% if total %}<div class="bar" aria-label="{{ pct }}% done"><i style="width: {{ pct }}%"></i></div>{% endif %}
+        </div>
+    </section>
+
+    <section class="grid">
+        <div class="stack">
+            {% for r in restaurants %}
+            <a class="card menu-card" href="{% url 'restaurant' r.pk %}">
+                <span class="eyebrow">Restaurant</span>
+                <h3>{{ r.name|title }}</h3>
+                <div class="leader"><span>Dishes</span><b class="num">{{ r.total }}</b></div>
+                <div class="leader"><span>Photo saved</span><b class="num">{{ r.saved }}</b></div>
+                <div class="leader"><span>Still needed</span><b class="num">{{ r.left }}</b></div>
+                <div class="bar"><i style="width: {{ r.pct }}%"></i></div>
+                <span class="btn btn-sm" style="align-self:flex-start">Choose photos →</span>
+            </a>
+            {% empty %}
+            <div class="card empty">
+                <h3>No dishes yet</h3>
+                <p class="muted">Import the "missing photos" workbook to start. Each sheet becomes a restaurant.</p>
+                <div class="actions" style="justify-content:center;margin-top:14px">
+                    {% if default_workbook %}<button class="btn btn-ink" onclick="importDefault(this)">Import “{{ default_workbook }}”</button>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="card panel">
+                <h4>Dish list</h4>
+                <p>Re-import after the workbook changes. Saved photos stay with their dish.</p>
+                <div class="drop">
+                    {% if default_workbook %}<button class="btn btn-sm" onclick="importDefault(this)" title="{{ default_workbook }}">Re-import the workbook</button>{% endif %}
+                    <input type="file" id="wb" accept=".xlsx,.xls" aria-label="Choose another Excel file">
+                    <button class="btn btn-sm btn-ink" onclick="importFile(this)">Upload</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="stack">
+            <div class="card panel">
+                <h4>Talabat <span class="pill {% if index.dishes %}pill-ok{% else %}pill-warn{% endif %}" id="tbPill"><span class="dot"></span>{% if index.dishes %}Ready{% else %}Not read yet{% endif %}</span></h4>
+                <p>Menus from restaurants delivering around Deira, Qusais and Al Nahda. Read again weekly to pick up new photos.</p>
+                <div class="facts">
+                    <div><div class="v num" id="tbMenus">{{ index.menus|intcomma }}</div><div class="k">menus read</div></div>
+                    <div><div class="v num" id="tbDishes">{{ index.dishes|intcomma }}</div><div class="k">dishes with photos</div></div>
+                    <div><div class="v" style="font-size:15px;padding-top:6px" id="tbLast">{% if index.last %}{{ index.last|naturaltime }}{% else %}never{% endif %}</div><div class="k">last read</div></div>
+                </div>
+                <div class="job {% if job.running %}on{% endif %}" id="job">
+                    <div class="line"><span id="jobPhase">{{ job.phase }}</span><span class="num" id="jobCount"></span></div>
+                    <div class="bar"><i id="jobBar" style="width:0%"></i></div>
+                </div>
+                <div class="actions">
+                    <button class="btn btn-sm btn-accent" id="tbStart" onclick="startTalabat(false)" {% if job.running %}disabled{% endif %}>{% if index.dishes %}Read new menus{% else %}Read Talabat menus{% endif %}</button>
+                    {% if index.dishes %}<button class="btn btn-sm btn-quiet" onclick="startTalabat(true)" {% if job.running %}disabled{% endif %}>Read all again</button>{% endif %}
+                </div>
+                <div class="cuisines">{% for c in cuisines %}<span class="pill">{{ c.0|title }}</span>{% endfor %}</div>
+            </div>
+
+            <div class="card panel">
+                <h4>Noon <span class="pill" id="noonPill"><span class="dot"></span>Checking…</span></h4>
+                <p id="noonText">Checking whether noon.com answers from this computer.</p>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block js %}
+<script>
+    async function importDefault(btn) {
+        btn.disabled = true;
+        try { const d = await api('/api/import/', { method: 'POST' }); toast('Imported ' + Object.values(d.restaurants).reduce((a, b) => a + b, 0) + ' dishes'); setTimeout(() => location.reload(), 600); }
+        catch (e) { toast(e.message, true); btn.disabled = false; }
+    }
+    async function importFile(btn) {
+        const f = document.getElementById('wb').files[0];
+        if (!f) { toast('Choose an Excel file first', true); return; }
+        const fd = new FormData(); fd.append('file', f);
+        btn.disabled = true;
+        try { await api('/api/import/', { method: 'POST', body: fd }); toast('Imported'); setTimeout(() => location.reload(), 600); }
+        catch (e) { toast(e.message, true); btn.disabled = false; }
+    }
+
+    let polling = null;
+    async function startTalabat(refresh) {
+        document.querySelectorAll('#tbStart, .panel .btn-quiet').forEach(b => b.disabled = true);
+        try { await api('/api/talabat/start/', { method: 'POST', json: { refresh } }); document.getElementById('job').classList.add('on'); poll(); }
+        catch (e) { toast(e.message, true); }
+    }
+    async function poll() {
+        clearTimeout(polling);
+        try {
+            const d = await api('/api/talabat/status/');
+            const j = d.job || {};
+            document.getElementById('jobPhase').textContent = j.phase || '';
+            document.getElementById('jobCount').textContent = j.total ? `${j.done} / ${j.total}` + (j.errors ? ` · ${j.errors} failed` : '') : '';
+            document.getElementById('jobBar').style.width = (j.total ? Math.round(100 * j.done / j.total) : 4) + '%';
+            document.getElementById('tbMenus').textContent = (d.index.menus || 0).toLocaleString();
+            document.getElementById('tbDishes').textContent = (d.index.dishes || 0).toLocaleString();
+            if (j.running) { polling = setTimeout(poll, 1500); return; }
+            if (j.phase) {
+                toast(j.message || `Talabat done: ${(d.index.dishes || 0).toLocaleString()} dishes with photos`, !!j.message);
+                setTimeout(() => location.reload(), 1200);
+            }
+        } catch (e) { polling = setTimeout(poll, 4000); }
+    }
+    {% if job.running %}poll();{% endif %}
+
+    (async () => {
+        const pill = document.getElementById('noonPill'), text = document.getElementById('noonText');
+        try {
+            const d = await api('/api/noon/status/');
+            pill.className = 'pill ' + (d.reachable ? 'pill-ok' : 'pill-bad');
+            pill.innerHTML = '<span class="dot"></span>' + (d.reachable ? 'Answers' : 'Not reachable');
+            text.textContent = d.reachable
+                ? 'noon.com answers now. Its menus are not read yet: ask for the Noon reader to be added.'
+                : d.detail + '. Talabat, Google and other sites work from here, so the office network or Noon itself is blocking this connection. Dishes are found on Talabat until then.';
+        } catch (e) { pill.textContent = 'Unknown'; text.textContent = e.message; }
+    })();
+</script>
+{% endblock %}

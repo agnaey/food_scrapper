@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+plate.sqlite3*
+plate.log*
+.secret_key
+.env
+food_images/
+*.xlsx
+*.xls
+*.csv
+*.zip
